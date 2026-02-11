@@ -76,7 +76,7 @@ namespace Arbelos.BuildUtility.Editor
             var contentStatePath = ContentUpdateScript.GetContentStateDataPath(false);
             if (!string.IsNullOrEmpty(contentStatePath))
             {
-                var azureFriendlyBuildTarget = CustomAddressableBuild.GetAzureFriendlyBuildTarget();
+                var azureFriendlyBuildTarget = Utilities.GetFriendlyBuildTarget();
                 AddressablesRuntimeProperties.SetPropertyValue("AzureFriendlyBuildTarget", azureFriendlyBuildTarget);
 
                 Application.logMessageReceived += HandleAddressableUpdateErrors;
@@ -288,8 +288,8 @@ namespace Arbelos.BuildUtility.Editor
                 var contentStatePath = ContentUpdateScript.GetContentStateDataPath(false);
                 if (!string.IsNullOrEmpty(contentStatePath))
                 {
-                    var azureFriendlyBuildTarget = CustomAddressableBuild.GetAzureFriendlyBuildTarget();
-                    AddressablesRuntimeProperties.SetPropertyValue("AzureFriendlyBuildTarget", azureFriendlyBuildTarget);
+                    var friendlyBuildTargetName = Utilities.GetFriendlyBuildTarget();
+                    AddressablesRuntimeProperties.SetPropertyValue("AzureFriendlyBuildTarget", friendlyBuildTargetName);
 
                     Application.logMessageReceived += CloudBuild_HandleAddressableUpdateErrors;
 

@@ -15,11 +15,11 @@ namespace Arbelos.BuildUtility.Editor
         private static string containerName = "";
         private static string localBuildPath = "";
         private static ProjectData currentProjectData = null;
-        
+
         public static async Task UploadAddressables(string sharedKey)
         {
             localBuildPath = $"{Directory.GetCurrentDirectory()}/ServerData/{EditorUserBuildSettings.activeBuildTarget.ToString()}";
-            containerName = CustomAddressableBuild.GetAzureFriendlyBuildTarget();
+            containerName = Utilities.GetFriendlyBuildTarget();
             currentProjectData = Resources.Load<ProjectData>("BuildUtilityProjectData");
 
             if (currentProjectData == null)
