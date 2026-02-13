@@ -2,6 +2,12 @@
 
 
 using UnityEditor;
+using UnityEngine.Networking;
+
+
+using System.Threading.Tasks;
+using UnityEngine;
+
 
 namespace Arbelos.BuildUtility
 {
@@ -38,6 +44,26 @@ namespace Arbelos.BuildUtility
                 default:
                     return "android";
 
+            }
+        }
+
+        public static async Task SendRequest(UnityWebRequest request)
+        {
+            var operation = request.SendWebRequest();
+
+            while (!operation.isDone)
+            {
+                await Task.Yield();
+            }
+
+            if (request.result == UnityWebRequest.Result.Success)
+            {
+                Debug.Log("File uploaded successfully.");
+            }
+            else
+            {
+                Debug.LogError($"Error uploading file: {request.error} - Response Code: {request.responseCode}");
+                Debug.LogError($"Response: {request.downloadHandler.text}");
             }
         }
 

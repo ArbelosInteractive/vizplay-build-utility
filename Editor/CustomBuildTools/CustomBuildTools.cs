@@ -227,7 +227,11 @@ namespace Arbelos.BuildUtility.Editor
 
                 GUILayout.Space(20);
 
-                vizplayDeveloperKey = EditorGUILayout.TextField(vizplayDeveloperKey, GUILayout.Height(25), GUILayout.Width(200), GUILayout.ExpandWidth(false));
+                string key = EditorPrefs.GetString("vizplay_dev_key", "");
+
+                vizplayDeveloperKey = EditorGUILayout.TextField(key, GUILayout.Height(25), GUILayout.Width(350), GUILayout.ExpandWidth(false));
+
+                EditorPrefs.SetString("vizplay_dev_key", vizplayDeveloperKey);
 
                 GUILayout.EndHorizontal();
             }
@@ -672,7 +676,7 @@ namespace Arbelos.BuildUtility.Editor
 
                 if (addressableProfileNames[currentSelectedProfileIndex] != "EditorHosted")
                 {
-                    await AzureUtilities.UploadAddressables(vizplayDeveloperKey);
+                    await Uploader.UploadAddressables(vizplayDeveloperKey);
                 }
 
                 isBuilding = false;
@@ -691,7 +695,7 @@ namespace Arbelos.BuildUtility.Editor
 
                 if (addressableProfileNames[currentSelectedProfileIndex] != "EditorHosted")
                 {
-                    await AzureUtilities.UploadAddressables(vizplayDeveloperKey);
+                    await Uploader.UploadAddressables(vizplayDeveloperKey);
                 }
 
                 isBuilding = false;

@@ -55,7 +55,7 @@ namespace Arbelos.BuildUtility.Editor
                 request.SetRequestHeader("x-ms-version", "2019-12-12");
                 request.SetRequestHeader("Content-Type", "application/octet-stream");
 
-                await SendRequest(request);
+                await Utilities.SendRequest(request);
             }
 
             Debug.Log("Upload complete!");
@@ -80,26 +80,6 @@ namespace Arbelos.BuildUtility.Editor
                 byte[] messageBytes = Encoding.UTF8.GetBytes(message);
                 byte[] hashMessage = hmac.ComputeHash(messageBytes);
                 return Convert.ToBase64String(hashMessage);
-            }
-        }
-
-        private static async Task SendRequest(UnityWebRequest request)
-        {
-            var operation = request.SendWebRequest();
-
-            while (!operation.isDone)
-            {
-                await Task.Yield();
-            }
-
-            if (request.result == UnityWebRequest.Result.Success)
-            {
-                Debug.Log("File uploaded successfully.");
-            }
-            else
-            {
-                Debug.LogError($"Error uploading file: {request.error} - Response Code: {request.responseCode}");
-                Debug.LogError($"Response: {request.downloadHandler.text}");
             }
         }
     }
