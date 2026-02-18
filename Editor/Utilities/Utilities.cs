@@ -66,6 +66,5 @@ namespace Arbelos.BuildUtility
                 Debug.LogError($"Response: {request.downloadHandler.text}");
             }
         }
-
     }
 }

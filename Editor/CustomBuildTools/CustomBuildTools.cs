@@ -10,6 +10,10 @@ using UnityEditor.AddressableAssets.Settings;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 using Arbelos.BuildUtility.Runtime;
+using UnityEngine.Networking;
+using Newtonsoft.Json;
+
+
 
 namespace Arbelos.BuildUtility.Editor
 {
@@ -59,6 +63,16 @@ namespace Arbelos.BuildUtility.Editor
         //Project Saved Data
         ProjectData currentProjectData = null;
         private string vizplayDeveloperKey = string.Empty;
+        private string gameName = string.Empty;
+
+        private GamesResponse _gameResponse;
+        private bool _loading;
+        private bool _fetchedGames = false;
+        private int _selectedGameIndex;
+        string[] gameNames =>
+            _fetchedGames
+                ? _gameResponse.games.Select(g => g.title).ToArray()
+                : Array.Empty<string>();
 
         [MenuItem("Build Utility/Vizplay Build Tool")]
         static void OpenWindow()
@@ -215,10 +229,27 @@ namespace Arbelos.BuildUtility.Editor
             GUILayout.BeginVertical();
 
             GUILayout.Space(20);
+   
 
 
             if (addressableProfileNames[currentSelectedProfileIndex] != "EditorHosted")
             {
+                GUILayout.Space(20);
+
+                //GUILayout.BeginHorizontal();
+                //GUILayout.Space(20);
+                //GUILayout.Label($"Game Title: ", styleSkin.GetStyle("BuildToolLabel"), GUILayout.ExpandWidth(false));
+
+                //GUILayout.Space(105);
+
+                //string game = EditorPrefs.GetString("gameName", "");
+
+                //gameName = EditorGUILayout.TextField(game, GUILayout.Height(25), GUILayout.Width(350), GUILayout.ExpandWidth(false));
+
+                //EditorPrefs.SetString("gameName", gameName);
+
+                //GUILayout.EndHorizontal();
+
                 GUILayout.Space(20);
 
                 GUILayout.BeginHorizontal();
@@ -227,14 +258,61 @@ namespace Arbelos.BuildUtility.Editor
 
                 GUILayout.Space(20);
 
-                string key = EditorPrefs.GetString("vizplay_dev_key", "");
-
-                vizplayDeveloperKey = EditorGUILayout.TextField(key, GUILayout.Height(25), GUILayout.Width(350), GUILayout.ExpandWidth(false));
-
-                EditorPrefs.SetString("vizplay_dev_key", vizplayDeveloperKey);
+                //string key = EditorPrefs.GetString("vizplay_dev_key", "");
+                EditorGUI.BeginDisabledGroup(true);
+                vizplayDeveloperKey = EditorGUILayout.TextField(currentProjectData.vizplaySDKKey, GUILayout.Height(25), GUILayout.Width(350), GUILayout.ExpandWidth(false));
+                EditorGUI.EndDisabledGroup();
+                //EditorPrefs.SetString("vizplay_dev_key", vizplayDeveloperKey);
 
                 GUILayout.EndHorizontal();
             }
+
+            GUILayout.Space(20);
+
+            if (!_fetchedGames)
+                FetchGames(vizplayDeveloperKey);
+
+            if (gameNames.Length > 0)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Space(20);
+                GUILayout.Label($"Selected Game: ", styleSkin.GetStyle("BuildToolLabel"), GUILayout.ExpandWidth(false));
+
+                GUILayout.Space(74);
+
+                int key = EditorPrefs.GetInt("selected_game_index", -1);
+
+                _selectedGameIndex = EditorGUILayout.Popup(
+                    key,
+                    gameNames,
+                      GUILayout.Width(200)
+                );
+
+                EditorPrefs.SetInt("selected_game_index", _selectedGameIndex);
+                GUILayout.Space(20);
+                GUILayout.EndHorizontal();
+
+
+                GUILayout.Space(20);
+
+                GUILayout.BeginHorizontal();
+                GUILayout.Space(20);
+                GUILayout.Label($"Version: ", styleSkin.GetStyle("BuildToolLabel"), GUILayout.ExpandWidth(false));
+
+                GUILayout.Space(130);
+
+                //string key = EditorPrefs.GetString("vizplay_dev_key", "");
+                EditorGUI.BeginDisabledGroup(true);
+                EditorGUILayout.TextField(_gameResponse.games[_selectedGameIndex].channels.dev.latestVersionId, GUILayout.Height(25), GUILayout.Width(350), GUILayout.ExpandWidth(false));
+                EditorGUI.EndDisabledGroup();
+                //EditorPrefs.SetString("vizplay_dev_key", vizplayDeveloperKey);
+
+                GUILayout.EndHorizontal();
+
+
+            }
+
+        
 
             GUILayout.Space(20);
 
@@ -676,7 +754,7 @@ namespace Arbelos.BuildUtility.Editor
 
                 if (addressableProfileNames[currentSelectedProfileIndex] != "EditorHosted")
                 {
-                    await Uploader.UploadAddressables(vizplayDeveloperKey);
+                    await Uploader.UploadAddressables(vizplayDeveloperKey, gameName);
                 }
 
                 isBuilding = false;
@@ -695,7 +773,7 @@ namespace Arbelos.BuildUtility.Editor
 
                 if (addressableProfileNames[currentSelectedProfileIndex] != "EditorHosted")
                 {
-                    await Uploader.UploadAddressables(vizplayDeveloperKey);
+                    await Uploader.UploadAddressables(vizplayDeveloperKey, gameName);
                 }
 
                 isBuilding = false;
@@ -843,5 +921,34 @@ namespace Arbelos.BuildUtility.Editor
                 PlayerSettings.Android.keyaliasPass = currentProjectData.androidKeyStoreAliasPassword;
             }
         }
+
+        private async void FetchGames(string vizplayDeveloperKey)
+        {
+            _loading = true;
+            UnityWebRequest request = new UnityWebRequest("https://getdevgames-t6rhygbsvq-uc.a.run.app", "GET");
+            request.SetRequestHeader("vizplay-sdk", vizplayDeveloperKey);
+            request.downloadHandler = new DownloadHandlerBuffer();
+            await Utilities.SendRequest(request);
+
+            if (request.result == UnityWebRequest.Result.Success)
+            {
+                string responseBody = request.downloadHandler.text;
+                Debug.Log(responseBody);
+                Debug.Log($"request {request.downloadHandler.text}");
+                var response = JsonConvert.DeserializeObject<GamesResponse>(request.downloadHandler.text);
+                _gameResponse = response;
+            }
+            else
+            {
+                Debug.LogError(request.error);
+            }
+
+            _loading = false;
+
+            Repaint();
+            
+            _fetchedGames = true;
+        }
+
     }
 }

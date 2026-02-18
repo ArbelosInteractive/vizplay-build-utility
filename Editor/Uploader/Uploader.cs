@@ -18,7 +18,7 @@ namespace Arbelos.BuildUtility
 
     static class Uploader
     {
-        public static async Task UploadAddressables(string sdkDevKey)
+        public static async Task UploadAddressables(string sdkDevKey, string gameName)
         {
             string localBuildPath = $"{Directory.GetCurrentDirectory()}/ServerData/{EditorUserBuildSettings.activeBuildTarget.ToString()}";
             string containerName = Utilities.GetFriendlyBuildTarget();
@@ -30,17 +30,15 @@ namespace Arbelos.BuildUtility
            
             foreach (string filePath in files)
             {
-                string obj = await GetPreSignedURL(baseURL, sdkDevKey, "MyGame", filePath);
+                string obj = await GetPreSignedURL(baseURL, sdkDevKey, gameName, filePath);
                 PresignData data = JsonUtility.FromJson<PresignData>(obj);
                 Debug.Log($"presignedURL {data.uploadUrl}");
 
                 string blobName = Path.GetRelativePath(localBuildPath, filePath).Replace("\\", "/");
-                //string uploadUrl = $"{currentProjectData.azureStorageAccountURL}/{containerName}/{blobName}";
 
                 byte[] fileData = File.ReadAllBytes(filePath);
                 string dateHeader = DateTime.UtcNow.ToString("R");
                 string contentLength = fileData.Length.ToString();
-                //string authorizationHeader = GetAuthorizationHeader("PUT", contentLength, blobName, dateHeader, sharedKey);
 
                 Debug.Log($"Uploading {blobName} to {data.uploadUrl}");
 
