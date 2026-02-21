@@ -18,7 +18,7 @@ namespace Arbelos.BuildUtility
 
     static class Uploader
     {
-        public static async Task UploadAddressables(string sdkDevKey, string gameName)
+        public static async Task UploadAddressables(string sdkDevKey, string gameId, string version)
         {
             string localBuildPath = $"{Directory.GetCurrentDirectory()}/ServerData/{EditorUserBuildSettings.activeBuildTarget.ToString()}";
             string containerName = Utilities.GetFriendlyBuildTarget();
@@ -26,11 +26,13 @@ namespace Arbelos.BuildUtility
 
             string baseURL = "https://getuploadurl-t6rhygbsvq-uc.a.run.app";
 
+
+
             string[] files = Directory.GetFiles(localBuildPath, "*", SearchOption.AllDirectories);
-           
+
             foreach (string filePath in files)
             {
-                string obj = await GetPreSignedURL(baseURL, sdkDevKey, gameName, filePath);
+                string obj = await GetPreSignedURL(baseURL, sdkDevKey, gameId, version, filePath);
                 PresignData data = JsonUtility.FromJson<PresignData>(obj);
                 Debug.Log($"presignedURL {data.uploadUrl}");
 
@@ -54,9 +56,9 @@ namespace Arbelos.BuildUtility
             }
         }
 
-        public static async Task<string> GetPreSignedURL(string baseURL, string sdkDevKey, string game, string fileName)
+        public static async Task<string> GetPreSignedURL(string baseURL, string sdkDevKey, string gameId, string version, string fileName)
         {
-            string builtURL = $"{baseURL}?game={game}&filename={fileName}";
+            string builtURL = $"{baseURL}?gameId={gameId}&versionId={version}&filename={fileName}";
             Debug.Log($"builtURL {builtURL}");
 
             UnityWebRequest request = new UnityWebRequest(builtURL, "GET");
