@@ -1,4 +1,4 @@
-# build-utility
+# vizplay-build-utility
 
 A custom Arbelos build utility package, that automates the build process from building, uploading the addressables to building the player.
 
