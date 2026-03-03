@@ -754,7 +754,11 @@ namespace Arbelos.BuildUtility.Editor
 
                 if (addressableProfileNames[currentSelectedProfileIndex] != "EditorHosted")
                 {
-                    await Uploader.UploadAddressables(vizplayDeveloperKey, _gameResponse.games[_selectedGameIndex].id, _gameResponse.games[_selectedGameIndex].channels.dev.latestVersionId);
+                    await Uploader.UploadAddressables(
+                        vizplayDeveloperKey, 
+                        _gameResponse.games[_selectedGameIndex],
+                        _gameResponse.games[_selectedGameIndex].channels.dev.latestVersionId
+                    );
                 }
 
                 isBuilding = false;
@@ -773,7 +777,11 @@ namespace Arbelos.BuildUtility.Editor
 
                 if (addressableProfileNames[currentSelectedProfileIndex] != "EditorHosted")
                 {
-                    await Uploader.UploadAddressables(vizplayDeveloperKey, _gameResponse.games[_selectedGameIndex].id, _gameResponse.games[_selectedGameIndex].channels.dev.latestVersionId);
+                    await Uploader.UploadAddressables(
+                        vizplayDeveloperKey, 
+                        _gameResponse.games[_selectedGameIndex], 
+                        _gameResponse.games[_selectedGameIndex].channels.dev.latestVersionId
+                    );
                 }
 
                 isBuilding = false;

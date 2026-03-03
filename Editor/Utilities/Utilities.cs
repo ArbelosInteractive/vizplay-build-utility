@@ -8,6 +8,8 @@ using UnityEngine.Networking;
 using System.Threading.Tasks;
 using UnityEngine;
 
+using System.IO.Compression;
+
 
 namespace Arbelos.BuildUtility
 {
@@ -65,6 +67,14 @@ namespace Arbelos.BuildUtility
                 Debug.LogError($"Error uploading file: {request.error} - Response Code: {request.responseCode}");
                 Debug.LogError($"Response: {request.downloadHandler.text}");
             }
+        }
+
+        public static void ZipFolder(string sourceFolder, string zipPath)
+        {
+            if (System.IO.File.Exists(zipPath))
+                System.IO.File.Delete(zipPath);
+
+            ZipFile.CreateFromDirectory(sourceFolder, zipPath, System.IO.Compression.CompressionLevel.Optimal, false);
         }
     }
 }

@@ -18,7 +18,7 @@ namespace Arbelos.BuildUtility
 
     static class Uploader
     {
-        public static async Task UploadAddressables(string sdkDevKey, string gameId, string version)
+        public static async Task UploadAddressables(string sdkDevKey, Game game, string version)
         {
             string localBuildPath = $"{Directory.GetCurrentDirectory()}/ServerData/{EditorUserBuildSettings.activeBuildTarget.ToString()}";
             string containerName = Utilities.GetFriendlyBuildTarget();
@@ -26,34 +26,34 @@ namespace Arbelos.BuildUtility
 
             string baseURL = "https://getuploadurl-t6rhygbsvq-uc.a.run.app";
 
-
-
             string[] files = Directory.GetFiles(localBuildPath, "*", SearchOption.AllDirectories);
 
-            foreach (string filePath in files)
-            {
-                string obj = await GetPreSignedURL(baseURL, sdkDevKey, gameId, version, filePath);
-                PresignData data = JsonUtility.FromJson<PresignData>(obj);
-                Debug.Log($"presignedURL {data.uploadUrl}");
+            string zipPath = CreateZipPath(localBuildPath, game.title);
 
-                string blobName = Path.GetRelativePath(localBuildPath, filePath).Replace("\\", "/");
+            Utilities.ZipFolder(localBuildPath, zipPath);
 
-                byte[] fileData = File.ReadAllBytes(filePath);
-                string dateHeader = DateTime.UtcNow.ToString("R");
-                string contentLength = fileData.Length.ToString();
+            string obj = await GetPreSignedURL(baseURL, sdkDevKey, game.id, version, zipPath);
 
-                Debug.Log($"Uploading {blobName} to {data.uploadUrl}");
+            PresignData data = JsonUtility.FromJson<PresignData>(obj);
+            // Debug.Log($"presignedURL {data.uploadUrl}");
 
-                UnityWebRequest request = new UnityWebRequest(data.uploadUrl, "PUT");
-                request.uploadHandler = new UploadHandlerRaw(fileData);
-                request.downloadHandler = new DownloadHandlerBuffer();
-                request.SetRequestHeader("x-ms-blob-type", "BlockBlob");
-                request.SetRequestHeader("x-ms-date", dateHeader);
-                request.SetRequestHeader("x-ms-version", "2019-12-12");
-                request.SetRequestHeader("Content-Type", "application/octet-stream");
+            string blobName = zipPath.Replace("\\", "/");
 
-                await Utilities.SendRequest(request);
-            }
+            byte[] fileData = File.ReadAllBytes(zipPath);
+            string dateHeader = DateTime.UtcNow.ToString("R");
+            string contentLength = fileData.Length.ToString();
+
+            Debug.Log($"Uploading {blobName} to {data.uploadUrl}");
+
+            UnityWebRequest request = new UnityWebRequest(data.uploadUrl, "PUT");
+            request.uploadHandler = new UploadHandlerRaw(fileData);
+            request.downloadHandler = new DownloadHandlerBuffer();
+            request.SetRequestHeader("x-ms-blob-type", "BlockBlob");
+            request.SetRequestHeader("x-ms-date", dateHeader);
+            request.SetRequestHeader("x-ms-version", "2019-12-12");
+            request.SetRequestHeader("Content-Type", "application/octet-stream");
+
+            await Utilities.SendRequest(request);
         }
 
         public static async Task<string> GetPreSignedURL(string baseURL, string sdkDevKey, string gameId, string version, string fileName)
@@ -80,5 +80,22 @@ namespace Arbelos.BuildUtility
 
             return "";
         }
+
+        public static string CreateZipPath(string localBuildPath, string gameName)
+        {
+            string buildTarget = Path.GetFileName(
+                localBuildPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            );
+
+            var parentDir = Directory.GetParent(localBuildPath);
+
+            if (parentDir == null)
+                throw new System.Exception("Invalid build path");
+
+            string zipFileName = $"{gameName}_{buildTarget}.zip";
+
+            return Path.Combine(parentDir.FullName, zipFileName);
+        }
     }
+
 }
