@@ -13,8 +13,6 @@ using Arbelos.BuildUtility.Runtime;
 using UnityEngine.Networking;
 using Newtonsoft.Json;
 
-
-
 namespace Arbelos.BuildUtility.Editor
 {
     public class CustomBuildTools : EditorWindow
@@ -229,7 +227,7 @@ namespace Arbelos.BuildUtility.Editor
             GUILayout.BeginVertical();
 
             GUILayout.Space(20);
-   
+
 
 
             if (addressableProfileNames[currentSelectedProfileIndex] != "EditorHosted")
@@ -262,7 +260,7 @@ namespace Arbelos.BuildUtility.Editor
                 EditorGUI.BeginDisabledGroup(true);
                 vizplayDeveloperKey = EditorGUILayout.TextField(currentProjectData.vizplaySDKKey, GUILayout.Height(25), GUILayout.Width(350), GUILayout.ExpandWidth(false));
                 EditorGUI.EndDisabledGroup();
-                //EditorPrefs.SetString("vizplay_dev_key", vizplayDeveloperKey);
+                EditorPrefs.SetString("vizplay_dev_key", currentProjectData.vizplaySDKKey);
 
                 GUILayout.EndHorizontal();
             }
@@ -312,7 +310,7 @@ namespace Arbelos.BuildUtility.Editor
 
             }
 
-        
+
 
             GUILayout.Space(20);
 
@@ -755,7 +753,7 @@ namespace Arbelos.BuildUtility.Editor
                 if (addressableProfileNames[currentSelectedProfileIndex] != "EditorHosted")
                 {
                     await Uploader.UploadAddressables(
-                        vizplayDeveloperKey, 
+                        vizplayDeveloperKey,
                         _gameResponse.games[_selectedGameIndex],
                         _gameResponse.games[_selectedGameIndex].channels.dev.latestVersionId
                     );
@@ -778,8 +776,8 @@ namespace Arbelos.BuildUtility.Editor
                 if (addressableProfileNames[currentSelectedProfileIndex] != "EditorHosted")
                 {
                     await Uploader.UploadAddressables(
-                        vizplayDeveloperKey, 
-                        _gameResponse.games[_selectedGameIndex], 
+                        vizplayDeveloperKey,
+                        _gameResponse.games[_selectedGameIndex],
                         _gameResponse.games[_selectedGameIndex].channels.dev.latestVersionId
                     );
                 }
@@ -954,7 +952,7 @@ namespace Arbelos.BuildUtility.Editor
             _loading = false;
 
             Repaint();
-            
+
             _fetchedGames = true;
         }
 
