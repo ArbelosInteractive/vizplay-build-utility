@@ -10,6 +10,8 @@ using UnityEditor.AddressableAssets.Settings;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 using Arbelos.BuildUtility.Runtime;
+using UnityEngine.Networking;
+using Newtonsoft.Json;
 
 namespace Arbelos.BuildUtility.Editor
 {
@@ -58,14 +60,24 @@ namespace Arbelos.BuildUtility.Editor
 
         //Project Saved Data
         ProjectData currentProjectData = null;
-        private string azureSharedKey = string.Empty;
+        private string vizplayDeveloperKey = string.Empty;
+        private string gameName = string.Empty;
 
-        [MenuItem("Build Utility/Seamless Build")]
+        private GamesResponse _gameResponse;
+        private bool _loading;
+        private bool _fetchedGames = false;
+        private int _selectedGameIndex;
+        string[] gameNames =>
+            _fetchedGames
+                ? _gameResponse.games.Select(g => g.title).ToArray()
+                : Array.Empty<string>();
+
+        [MenuItem("Build Utility/Vizplay Build Tool")]
         static void OpenWindow()
         {
             //Create a window 
             window = (CustomBuildTools)GetWindow(typeof(CustomBuildTools));
-            window.titleContent = new GUIContent("Seamless Build Tool");
+            window.titleContent = new GUIContent("Vizplay Build Tool");
 
             //Set min size of the window
             window.minSize = new Vector2(800, 800);
@@ -83,7 +95,7 @@ namespace Arbelos.BuildUtility.Editor
 
         private void OnDisable()
         {
-            azureSharedKey = string.Empty;
+            vizplayDeveloperKey = string.Empty;
         }
 
         void InitTextures()
@@ -209,16 +221,118 @@ namespace Arbelos.BuildUtility.Editor
             GUILayout.EndArea();
         }
 
-        private async void DrawBody()
+        private void DrawBody()
         {
             GUILayout.BeginArea(bodySection);
             GUILayout.BeginVertical();
 
             GUILayout.Space(20);
 
+
+
+            if (addressableProfileNames[currentSelectedProfileIndex] != "EditorHosted")
+            {
+                GUILayout.Space(20);
+
+                //GUILayout.BeginHorizontal();
+                //GUILayout.Space(20);
+                //GUILayout.Label($"Game Title: ", styleSkin.GetStyle("BuildToolLabel"), GUILayout.ExpandWidth(false));
+
+                //GUILayout.Space(105);
+
+                //string game = EditorPrefs.GetString("gameName", "");
+
+                //gameName = EditorGUILayout.TextField(game, GUILayout.Height(25), GUILayout.Width(350), GUILayout.ExpandWidth(false));
+
+                //EditorPrefs.SetString("gameName", gameName);
+
+                //GUILayout.EndHorizontal();
+
+                GUILayout.Space(20);
+
+                GUILayout.BeginHorizontal();
+                GUILayout.Space(20);
+                GUILayout.Label($"Vizplay Developer Key: ", styleSkin.GetStyle("BuildToolLabel"), GUILayout.ExpandWidth(false));
+
+                GUILayout.Space(20);
+
+                //string key = EditorPrefs.GetString("vizplay_dev_key", "");
+                EditorGUI.BeginDisabledGroup(true);
+                vizplayDeveloperKey = EditorGUILayout.TextField(currentProjectData.vizplaySDKKey, GUILayout.Height(25), GUILayout.Width(350), GUILayout.ExpandWidth(false));
+                EditorGUI.EndDisabledGroup();
+                EditorPrefs.SetString("vizplay_dev_key", currentProjectData.vizplaySDKKey);
+
+                GUILayout.EndHorizontal();
+            }
+
+            GUILayout.Space(20);
+
+            if (!_fetchedGames)
+                FetchGames(vizplayDeveloperKey);
+
+            if (gameNames.Length > 0)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Space(20);
+                GUILayout.Label($"Selected Game: ", styleSkin.GetStyle("BuildToolLabel"), GUILayout.ExpandWidth(false));
+
+                GUILayout.Space(74);
+
+                int key = EditorPrefs.GetInt("selected_game_index", -1);
+
+                _selectedGameIndex = EditorGUILayout.Popup(
+                    key,
+                    gameNames,
+                      GUILayout.Width(200)
+                );
+
+                EditorPrefs.SetInt("selected_game_index", _selectedGameIndex);
+                GUILayout.Space(20);
+                GUILayout.EndHorizontal();
+
+
+                GUILayout.Space(20);
+
+                GUILayout.BeginHorizontal();
+                GUILayout.Space(20);
+                GUILayout.Label($"Version: ", styleSkin.GetStyle("BuildToolLabel"), GUILayout.ExpandWidth(false));
+
+                GUILayout.Space(130);
+
+                //string key = EditorPrefs.GetString("vizplay_dev_key", "");
+                EditorGUI.BeginDisabledGroup(true);
+                EditorGUILayout.TextField(_gameResponse.games[_selectedGameIndex].channels.dev.latestVersionId, GUILayout.Height(25), GUILayout.Width(350), GUILayout.ExpandWidth(false));
+                EditorGUI.EndDisabledGroup();
+                //EditorPrefs.SetString("vizplay_dev_key", vizplayDeveloperKey);
+
+                GUILayout.EndHorizontal();
+
+
+            }
+
+
+
+            GUILayout.Space(20);
+
             GUILayout.BeginHorizontal();
             GUILayout.Space(20);
-            GUILayout.Label($"Select Addressables Profile: ", styleSkin.GetStyle("BuildToolLabel"), GUILayout.ExpandWidth(false));
+
+            GUILayout.Label($"SETTINGS ", styleSkin.GetStyle("BuildToolLabel"), GUILayout.ExpandWidth(false));
+
+            GUILayout.EndHorizontal();
+
+            GUIStyle bg = new GUIStyle("box");
+            bg.normal.background = headerSectionTexture;
+            bg.margin = new RectOffset(20, 20, 8, 8);
+
+            int settingInnerOffset = 20;
+
+            GUILayout.BeginVertical(bg, GUILayout.Height(120));
+
+            GUILayout.Space(10);
+            GUILayout.BeginHorizontal();
+            GUILayout.Space(settingInnerOffset);
+            GUILayout.Label($"Select Addressables Profile: ", styleSkin.GetStyle("BuildToolLabelDark"), GUILayout.ExpandWidth(false));
             EditorGUI.BeginChangeCheck();
             currentSelectedProfileIndex = EditorGUILayout.Popup(currentSelectedProfileIndex, addressableProfileNames, GUILayout.Height(25), GUILayout.Width(200), GUILayout.ExpandWidth(false));
             if (EditorGUI.EndChangeCheck())
@@ -253,58 +367,43 @@ namespace Arbelos.BuildUtility.Editor
             }
             GUILayout.EndHorizontal();
 
-            GUILayout.Space(20);
+            // GUILayout.Space(20);
+
+            // GUILayout.BeginHorizontal();
+            // GUILayout.Space(20);
+            // GUILayout.Label($"Allow HTTP Calls?: ", styleSkin.GetStyle("BuildToolLabel"), GUILayout.ExpandWidth(false));
+            // EditorGUI.BeginChangeCheck();
+            // alwaysAllowHTTP = EditorGUILayout.Toggle("", alwaysAllowHTTP);
+            // if (EditorGUI.EndChangeCheck())
+            // {
+            //     if(alwaysAllowHTTP)
+            //     {
+            //         PlayerSettings.insecureHttpOption = InsecureHttpOption.AlwaysAllowed;
+            //         PlayerPrefs.SetString("BuildUtility_InsecureHTTPAllowed", "true");
+            //     }
+            //     else
+            //     {
+            //         PlayerSettings.insecureHttpOption = InsecureHttpOption.NotAllowed;
+            //         PlayerPrefs.SetString("BuildUtility_InsecureHTTPAllowed", "false");
+            //     }
+            // }
+
+            // GUILayout.EndHorizontal();
+
+            // GUILayout.Space(20);
 
             GUILayout.BeginHorizontal();
-            GUILayout.Space(20);
-            GUILayout.Label($"Allow HTTP Calls?: ", styleSkin.GetStyle("BuildToolLabel"), GUILayout.ExpandWidth(false));
-            EditorGUI.BeginChangeCheck();
-            alwaysAllowHTTP = EditorGUILayout.Toggle("", alwaysAllowHTTP);
-            if (EditorGUI.EndChangeCheck())
-            {
-                if(alwaysAllowHTTP)
-                {
-                    PlayerSettings.insecureHttpOption = InsecureHttpOption.AlwaysAllowed;
-                    PlayerPrefs.SetString("BuildUtility_InsecureHTTPAllowed", "true");
-                }
-                else
-                {
-                    PlayerSettings.insecureHttpOption = InsecureHttpOption.NotAllowed;
-                    PlayerPrefs.SetString("BuildUtility_InsecureHTTPAllowed", "false");
-                }
-            }
-
-            GUILayout.EndHorizontal();
-            
-            GUILayout.Space(20);
-
-            GUILayout.BeginHorizontal();
-            GUILayout.Space(20);
-            GUILayout.Label($"Clean Addressables Build (When making a player build)?: ", styleSkin.GetStyle("BuildToolLabel"), GUILayout.ExpandWidth(false));
+            GUILayout.Space(settingInnerOffset);
+            GUILayout.Label($"Clean Addressables Build (When making a player build)?: ", styleSkin.GetStyle("BuildToolLabelDark"), GUILayout.ExpandWidth(false));
             EditorGUI.BeginChangeCheck();
             cleanPlayerAddressablesBuild = EditorGUILayout.Toggle("", cleanPlayerAddressablesBuild);
             GUILayout.EndHorizontal();
 
-            if (addressableProfileNames[currentSelectedProfileIndex] != "EditorHosted")
-            {
-                GUILayout.Space(20);
-
-                GUILayout.BeginHorizontal();
-                GUILayout.Space(20);
-                GUILayout.Label($"Azure Shared Access Key: ", styleSkin.GetStyle("BuildToolLabel"), GUILayout.ExpandWidth(false));
-
-                GUILayout.Space(20);
-
-                azureSharedKey = EditorGUILayout.TextField(azureSharedKey, GUILayout.Height(25), GUILayout.Width(200), GUILayout.ExpandWidth(false));
-
-                GUILayout.EndHorizontal();
-            }
-
             GUILayout.Space(20);
 
             GUILayout.BeginHorizontal();
-            GUILayout.Space(20);
-            GUILayout.Label($"Development Build ", styleSkin.GetStyle("BuildToolLabel"), GUILayout.ExpandWidth(false));
+            GUILayout.Space(settingInnerOffset);
+            GUILayout.Label($"Development Build ", styleSkin.GetStyle("BuildToolLabelDark"), GUILayout.ExpandWidth(false));
 
             GUILayout.Space(10);
 
@@ -342,13 +441,14 @@ namespace Arbelos.BuildUtility.Editor
             }
 
             GUILayout.EndHorizontal();
+            GUILayout.EndVertical();
             if (developmentBuild)
             {
                 GUILayout.Space(20);
 
                 GUILayout.BeginHorizontal();
                 GUILayout.Space(20);
-                GUILayout.Label($"Script Debugging ", styleSkin.GetStyle("BuildToolLabel"), GUILayout.ExpandWidth(false));
+                GUILayout.Label($"Script Debugging ", styleSkin.GetStyle("BuildToolLabelDark"), GUILayout.ExpandWidth(false));
 
                 GUILayout.Space(10);
 
@@ -379,7 +479,7 @@ namespace Arbelos.BuildUtility.Editor
 
                     GUILayout.BeginHorizontal();
                     GUILayout.Space(20);
-                    GUILayout.Label($"Wait for Managed Debugger ", styleSkin.GetStyle("BuildToolLabel"), GUILayout.ExpandWidth(false));
+                    GUILayout.Label($"Wait for Managed Debugger ", styleSkin.GetStyle("BuildToolLabelDark"), GUILayout.ExpandWidth(false));
 
                     GUILayout.Space(10);
 
@@ -455,83 +555,92 @@ namespace Arbelos.BuildUtility.Editor
                 GUILayout.EndHorizontal();
             }
 
+            //GUILayout.Space(20);
+
+            //GUILayout.BeginHorizontal();
+            //GUILayout.Space(20);
+            //if (GUILayout.Button("Build", GUILayout.Height(35), GUILayout.Width(90), GUILayout.ExpandWidth(false)))
+            //{
+            //    buildAndRun = false;
+            //    if (!isBuilding)
+            //    {
+            //        StartBuild();
+            //    }
+            //    else
+            //    {
+            //        Debug.LogWarning("Build already in progress.");
+            //    }
+            //}
+
+            //GUILayout.Space(35);
+
+            //if (GUILayout.Button("Build and Run", GUILayout.Height(35), GUILayout.Width(90), GUILayout.ExpandWidth(false)))
+            //{
+            //    buildAndRun = true;
+            //    if (!isBuilding)
+            //    {
+            //        StartBuild();
+            //    }
+            //    else
+            //    {
+            //        Debug.LogWarning("Build already in progress.");
+            //    }
+            //}
+            //GUILayout.EndHorizontal();
+
             GUILayout.Space(20);
 
             GUILayout.BeginHorizontal();
             GUILayout.Space(20);
-            if (GUILayout.Button("Build", GUILayout.Height(35), GUILayout.Width(90), GUILayout.ExpandWidth(false)))
-            {
-                buildAndRun = false;
-                if (!isBuilding)
-                {
-                    StartBuild();
-                }
-                else
-                {
-                    Debug.LogWarning("Build already in progress.");
-                }
-            }
 
-            GUILayout.Space(35);
+            GUILayout.Label($"Build ", styleSkin.GetStyle("BuildToolLabel"), GUILayout.ExpandWidth(false));
 
-            if (GUILayout.Button("Build and Run", GUILayout.Height(35), GUILayout.Width(90), GUILayout.ExpandWidth(false)))
-            {
-                buildAndRun = true;
-                if (!isBuilding)
-                {
-                    StartBuild();
-                }
-                else
-                {
-                    Debug.LogWarning("Build already in progress.");
-                }
-            }
             GUILayout.EndHorizontal();
-            
-            GUILayout.Space(20);
+
 
             GUILayout.BeginHorizontal();
             GUILayout.Space(20);
-            if (GUILayout.Button("Build and Upload Addressables", GUILayout.Height(35), GUILayout.Width(200), GUILayout.ExpandWidth(false)))
-            {
-               StartBuildAndUploadAddressables();
-            }
-            
-            GUILayout.EndHorizontal();
-            
-            GUILayout.Space(20);
-            
-            GUILayout.BeginHorizontal();
-            GUILayout.Space(20);
-            if (GUILayout.Button("Only Build Addressables", GUILayout.Height(35), GUILayout.Width(200), GUILayout.ExpandWidth(false)))
+            if (GUILayout.Button("Build Local Game Bundle", GUILayout.Height(35), GUILayout.Width(200), GUILayout.ExpandWidth(false)))
             {
                 StartOnlyAddressablesBuild();
             }
-            
+
+            //GUILayout.EndHorizontal();
+
+            //GUILayout.BeginHorizontal();
+            GUILayout.Space(20);
+            if (GUILayout.Button("Build and Upload Game Bundle", GUILayout.Height(35), GUILayout.Width(200), GUILayout.ExpandWidth(false)))
+            {
+                StartBuildAndUploadAddressables();
+            }
+
             GUILayout.EndHorizontal();
-            
+
             GUILayout.Space(20);
 
-            GUILayout.BeginHorizontal();
-            GUILayout.Space(20);
-            if (GUILayout.Button("Update and Upload Previous Addressables Build", GUILayout.Height(35), GUILayout.Width(450), GUILayout.ExpandWidth(false)))
-            {
-                StartUpdateAndUploadAddressables();
-            }
-            
-            GUILayout.EndHorizontal();
-            
-            GUILayout.Space(20);
-            
-            GUILayout.BeginHorizontal();
-            GUILayout.Space(20);
-            if (GUILayout.Button("Only Update Previous Addressables Build", GUILayout.Height(35), GUILayout.Width(450), GUILayout.ExpandWidth(false)))
-            {
-                StartOnlyUpdateAddressablesBuild();
-            }
-            
-            GUILayout.EndHorizontal();
-            
+
+            //GUILayout.Space(20);
+
+            //GUILayout.BeginHorizontal();
+            //GUILayout.Space(20);
+            //if (GUILayout.Button("Update and Upload Previous Addressables Build", GUILayout.Height(35), GUILayout.Width(450), GUILayout.ExpandWidth(false)))
+            //{
+            //    StartUpdateAndUploadAddressables();
+            //}
+
+            //GUILayout.EndHorizontal();
+
+            //GUILayout.Space(20);
+
+            //GUILayout.BeginHorizontal();
+            //GUILayout.Space(20);
+            //if (GUILayout.Button("Only Update Previous Addressables Build", GUILayout.Height(35), GUILayout.Width(450), GUILayout.ExpandWidth(false)))
+            //{
+            //    StartOnlyUpdateAddressablesBuild();
+            //}
+
+            //GUILayout.EndHorizontal();
+
             GUILayout.EndVertical();
             GUILayout.EndArea();
         }
@@ -540,7 +649,8 @@ namespace Arbelos.BuildUtility.Editor
         {
             //This acts like a open and close curly brackets. All the content drawn inside this will be on Header Rect
             GUILayout.BeginArea(headerSection);
-            GUILayout.Label("Seamless Build Tool", styleSkin.GetStyle("BuildToolHeader"));
+            GUILayout.Space(20);
+            GUILayout.Label("Vizplay Game Build Tool", styleSkin.GetStyle("BuildToolHeader"));
             GUILayout.EndArea();
         }
 
@@ -609,10 +719,10 @@ namespace Arbelos.BuildUtility.Editor
         {
             EditorApplication.update += OnlyUpdateAddressables;
         }
-        
+
         private void StartBuildAndUploadAddressables()
         {
-            if (String.IsNullOrEmpty(azureSharedKey))
+            if (String.IsNullOrEmpty(vizplayDeveloperKey))
             {
                 Debug.LogError("Please enter a azure shared key in order to upload the addressables.");
                 return;
@@ -622,7 +732,7 @@ namespace Arbelos.BuildUtility.Editor
 
         private void StartUpdateAndUploadAddressables()
         {
-            if (String.IsNullOrEmpty(azureSharedKey))
+            if (String.IsNullOrEmpty(vizplayDeveloperKey))
             {
                 Debug.LogError("Please enter a azure shared key in order to upload the addressables.");
                 return;
@@ -634,17 +744,21 @@ namespace Arbelos.BuildUtility.Editor
         {
             if (!isBuilding)
             {
-                isBuilding = true; 
-                
+                isBuilding = true;
+
                 EditorApplication.update -= OnlyBuildAndUploadAddressables;
 
                 await BuildAddressables();
-                
+
                 if (addressableProfileNames[currentSelectedProfileIndex] != "EditorHosted")
                 {
-                    await AzureUtilities.UploadAddressables(azureSharedKey);
+                    await Uploader.UploadAddressables(
+                        vizplayDeveloperKey,
+                        _gameResponse.games[_selectedGameIndex],
+                        _gameResponse.games[_selectedGameIndex].channels.dev.latestVersionId
+                    );
                 }
-                
+
                 isBuilding = false;
             }
         }
@@ -653,17 +767,21 @@ namespace Arbelos.BuildUtility.Editor
         {
             if (!isBuilding)
             {
-                isBuilding = true; 
-                
+                isBuilding = true;
+
                 EditorApplication.update -= OnlyUpdateAndUploadAddressables;
 
                 await UpdatePreviousAddressablesBuild();
-                
+
                 if (addressableProfileNames[currentSelectedProfileIndex] != "EditorHosted")
                 {
-                    await AzureUtilities.UploadAddressables(azureSharedKey);
+                    await Uploader.UploadAddressables(
+                        vizplayDeveloperKey,
+                        _gameResponse.games[_selectedGameIndex],
+                        _gameResponse.games[_selectedGameIndex].channels.dev.latestVersionId
+                    );
                 }
-                
+
                 isBuilding = false;
             }
         }
@@ -672,12 +790,12 @@ namespace Arbelos.BuildUtility.Editor
         {
             if (!isBuilding)
             {
-                isBuilding = true; 
-                
+                isBuilding = true;
+
                 EditorApplication.update -= OnlyBuildAddressables;
 
                 await BuildAddressables();
-                
+
                 isBuilding = false;
             }
         }
@@ -686,12 +804,12 @@ namespace Arbelos.BuildUtility.Editor
         {
             if (!isBuilding)
             {
-                isBuilding = true; 
-                
+                isBuilding = true;
+
                 EditorApplication.update -= OnlyUpdateAddressables;
 
                 await UpdatePreviousAddressablesBuild();
-                
+
                 isBuilding = false;
             }
         }
@@ -717,7 +835,7 @@ namespace Arbelos.BuildUtility.Editor
 
                 if (addressableProfileNames[currentSelectedProfileIndex] != "EditorHosted")
                 {
-                    await AzureUtilities.UploadAddressables(azureSharedKey);
+                    await AzureUtilities.UploadAddressables(vizplayDeveloperKey);
                 }
 
                 string path = "";
@@ -809,5 +927,34 @@ namespace Arbelos.BuildUtility.Editor
                 PlayerSettings.Android.keyaliasPass = currentProjectData.androidKeyStoreAliasPassword;
             }
         }
+
+        private async void FetchGames(string vizplayDeveloperKey)
+        {
+            _loading = true;
+            UnityWebRequest request = new UnityWebRequest("https://getdevgames-t6rhygbsvq-uc.a.run.app", "GET");
+            request.SetRequestHeader("vizplay-sdk", vizplayDeveloperKey);
+            request.downloadHandler = new DownloadHandlerBuffer();
+            await Utilities.SendRequest(request);
+
+            if (request.result == UnityWebRequest.Result.Success)
+            {
+                string responseBody = request.downloadHandler.text;
+                Debug.Log(responseBody);
+                Debug.Log($"request {request.downloadHandler.text}");
+                var response = JsonConvert.DeserializeObject<GamesResponse>(request.downloadHandler.text);
+                _gameResponse = response;
+            }
+            else
+            {
+                Debug.LogError(request.error);
+            }
+
+            _loading = false;
+
+            Repaint();
+
+            _fetchedGames = true;
+        }
+
     }
 }
